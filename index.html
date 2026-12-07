@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>群組公告終結者</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1f2330;--mute:#6b7280;--main:#4f46e5;--warn:#d97706;--bad:#dc2626;--ok:#16a34a;--line:#e5e7eb}
+@media(prefers-color-scheme:dark){:root{--bg:#14161d;--card:#1e212b;--ink:#e8eaf0;--mute:#9aa1b2;--line:#2c3040}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans TC",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px}h1{margin:0 0 4px}.sub{color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+textarea{width:100%;height:230px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:transparent;color:inherit;resize:vertical}
+button{border:0;border-radius:10px;padding:9px 16px;font:inherit;cursor:pointer;background:var(--main);color:#fff;margin:4px 6px 4px 0}
+button.ghost{background:transparent;color:var(--main);border:1px solid var(--main)}
+input[type=date]{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit}
+ol{margin:0;padding-left:0;list-style:none}li.step{padding:6px 10px;border-left:3px solid var(--main);margin:6px 0;opacity:0;animation:in .4s forwards}
+li.step.stop{border-color:var(--bad)}li.step b{color:var(--main)}@keyframes in{to{opacity:1}}
+.q{padding:10px;border:1px dashed var(--warn);border-radius:10px;margin:8px 0}
+.alert{padding:8px 12px;border-radius:10px;margin:6px 0;background:#fef3c7;color:#92400e}.alert.conflict{background:#fee2e2;color:#991b1b}
+.ev{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin:8px 0}
+.date{min-width:74px;text-align:center;font-weight:700;color:var(--main)}.date small{display:block;color:var(--mute);font-weight:400}
+.tag{font-size:12px;padding:1px 8px;border-radius:99px;background:var(--line);margin-left:6px}.tag.dl{background:#fee2e2;color:#991b1b}.tag.past{background:#e5e7eb;color:#374151}
+.muted{color:var(--mute)}
+a.gcal{margin-left:auto;white-space:nowrap;font-size:14px;padding:5px 12px;border-radius:99px;border:1px solid var(--main);color:var(--main);text-decoration:none}
+</style></head><body><main>
+<h1>📨 群組公告終結者</h1>
+<p class="sub">把 LINE／Email／系辦公告整段貼進來，Agent 幫你抓日期、補問不確定的地方、檢查衝突，最後匯出到手機行事曆。</p>
+<div class="grid">
+ <div class="card">
+  <textarea id="text" placeholder="在這裡貼上群組訊息…"></textarea>
+  <div>今天是 <input type="date" id="today"></div>
+  <button id="go">解析</button><button class="ghost" id="sample">載入範例</button><button class="ghost" id="clear">清空</button>
+ </div>
+ <div class="card"><b>Agent 執行過程</b><ol id="steps"><li class="muted">等待輸入…</li></ol></div>
+</div>
+<div class="card" id="qbox" hidden><b>需要你確認</b><div id="qs"></div></div>
+<div class="card" id="cbox" hidden><b>檢查結果</b><div id="cs"></div></div>
+<div class="card"><b>待辦時間線</b> <span class="muted" id="count"></span><div id="evs" class="muted">尚無資料</div>
+ <button id="copy" hidden>📋 複製成清單</button><button class="ghost" id="ics" hidden>⬇ 匯出 .ics（進階）</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+const SAMPLE=`【系辦公告】期中報告請於12/15 23:59前繳交到 Moodle
+AIM 挑戰賽報名與上傳：2026/11/1 00:00 至 2026/12/20 23:58
+補正截止 2026/12/22 11:59
+成績公告 2026/12/26 01:00
+下週三晚上7點社團開會
+週五下午2點專題討論
+12/10 下午2點 專題討論，記得帶筆電
+12/10 下午2點 英文小考
+期末考時間再通知大家
+後天要交健康檢查表`;
+const pad=n=>String(n).padStart(2,'0'),d0=new Date();
+$('today').value=`${d0.getFullYear()}-${pad(d0.getMonth()+1)}-${pad(d0.getDate())}`;
+let answers={},events=[];
+async function run(){
+  if(location.protocol==='file:'){alert('請不要直接雙擊開啟 index.html。\n請先在資料夾執行：python app.py\n再用瀏覽器開啟 http://127.0.0.1:8000');return}
+  try{
+    const r=await fetch('/api/parse',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:$('text').value,today:$('today').value,answers})});
+    const j=await r.json(); if(j.error){alert('輸入有誤：'+j.error);return}
+    render(j);
+  }catch(e){alert('連不到伺服器。請確認黑色視窗中的 python app.py 還在執行，並使用 http://127.0.0.1:8000 開啟。')}
+}
+const f2=x=>`${x.getFullYear()}${pad(x.getMonth()+1)}${pad(x.getDate())}`;
+const ft=x=>f2(x)+`T${pad(x.getHours())}${pad(x.getMinutes())}00`;
+function gcal(e){const [y,mo,da]=e.date.split('-').map(Number);let dates;
+  if(e.time){const [h,m]=e.time.split(':').map(Number),st=new Date(y,mo-1,da,h,m);dates=ft(st)+'/'+ft(new Date(st.getTime()+3600000))}
+  else dates=f2(new Date(y,mo-1,da))+'/'+f2(new Date(y,mo-1,da+1));
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent((e.kind==='deadline'?'⏰ ':'')+e.title)+'&dates='+dates}
+function render(j){
+  events=j.events;
+  const st=$('steps');st.innerHTML='';
+  j.steps.forEach((s,i)=>{const li=el('li','step'+(s.name==='停止'?' stop':''));li.style.animationDelay=(i*0.25)+'s';
+    li.append(el('b','',s.name+'　'),document.createTextNode(s.detail));st.append(li)});
+  const qs=$('qs');qs.innerHTML='';$('qbox').hidden=!j.questions.length;
+  j.questions.forEach(q=>{const box=el('div','q');box.append(el('div','',q.text));
+    if(q.type==='pick')q.options.forEach(o=>{const b=el('button','',o.label);b.onclick=()=>{answers[q.id]=o.value;run()};box.append(b)});
+    else{const inp=el('input');inp.type='date';const b=el('button','','確定');b.onclick=()=>{if(inp.value){answers[q.id]=inp.value;run()}};box.append(inp,b)}
+    qs.append(box)});
+  const cs=$('cs');cs.innerHTML='';$('cbox').hidden=!j.conflicts.length;
+  j.conflicts.forEach(c=>cs.append(el('div','alert '+c.type,(c.type==='conflict'?'⚠️ 時間衝突：':'📌 ')+c.text)));
+  const box=$('evs');box.innerHTML='';box.className='';
+  if(!j.events.length){box.className='muted';box.textContent=j.stopped?'沒有可確認的事件':'還沒有確定的事件，請先回答上面的問題';}
+  j.events.forEach(e=>{const row=el('div','ev'),d=el('div','date',e.date.slice(5).replace('-','/'));d.append(el('small','',e.weekday));
+    const m=el('div');m.append(el('span','',e.title));
+    if(e.kind==='deadline')m.append(el('span','tag dl','截止'));
+    if(e.time)m.append(el('span','tag',e.time));
+    e.notes.forEach(n=>m.append(el('span','tag past',n)));
+    const a=el('a','gcal','＋ 加到日曆');a.href=gcal(e);a.target='_blank';a.rel='noopener';row.append(d,m,a);box.append(row)});
+  $('count').textContent=j.events.length?`（${j.events.length} 項）`:'';
+  $('ics').hidden=$('copy').hidden=!j.events.length;
+}
+$('go').onclick=()=>{answers={};run()};
+$('sample').onclick=()=>{$('text').value=SAMPLE;$('today').value='2026-12-07';answers={};run()};
+$('clear').onclick=()=>{$('text').value='';answers={};$('qbox').hidden=$('cbox').hidden=true;$('evs').textContent='尚無資料';$('evs').className='muted';$('ics').hidden=$('copy').hidden=true;$('steps').innerHTML='<li class="muted">等待輸入…</li>'};
+$('copy').onclick=async()=>{const t=events.map(e=>`${e.date.slice(5).replace('-','/')}（${e.weekday}）${e.time||''} ${e.kind==='deadline'?'【截止】':''}${e.title}`).join('\n');
+  try{await navigator.clipboard.writeText(t);alert('已複製，可貼到 LINE、備忘錄或 Notion')}catch(x){prompt('請手動複製：',t)}};
+$('ics').onclick=async()=>{const r=await fetch('/api/ics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({events})});
+  const u=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=u;a.download='notices.ics';a.click();URL.revokeObjectURL(u)};
+</script></body></html>
