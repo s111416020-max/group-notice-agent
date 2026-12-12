@@ -9,13 +9,13 @@
 3. 瀏覽器會自動開啟 http://127.0.0.1:8000 ，按「載入範例」即可體驗
 
 ## 線上 Demo（免安裝）
-作品說明簡報與報名表中附有線上 Demo 網址，點開即可操作，不需安裝 Python。若網頁第一次開啟較慢（免費主機喚醒中），請稍候約一分鐘再重新整理。
+作品說明簡報與報名表中附有線上Demo網址，點開即可操作，不需安裝 Python。若網頁第一次開啟較慢（免費主機喚醒中），請稍候約一分鐘再重新整理。
 
-## 操作示範（建議評審照做）
+## 操作示範
 1. 按「載入範例」→ 右側出現 Agent 執行過程（拆解 → 辨識 → 換算日期 → 檢查 → 補問）
 2. 「需要你確認」會問：「週五下午2點專題討論」是哪一天？「期末考」是哪一天？→ 點選或選日期
 3. 「檢查結果」會警告 12/10 下午 2 點有兩件事衝突
-4. 每個事件右側按「＋ 加到日曆」，會開啟已填好的 Google 日曆新增頁面，按儲存即可；也可按「複製成清單」貼到 LINE 或備忘錄（進階：匯出 .ics 檔）
+4. 每個事件右側按「＋ 加到日曆」，會開啟已填好的 Google 日曆新增頁面，按儲存即可；也可按「複製成清單」貼到 LINE 或備忘錄（進階：匯出.ics檔）
 
 ## Agent 流程與人機協作
 | 階段 | 做法 |
@@ -30,17 +30,12 @@
 ## 測試與驗證
 `python tests.py`：14 組「輸入／預期／實際」測試（固定今天 = 2026-12-07），全數通過。
 
-## 部署到雲端（作者備忘）
-- Render：New → Web Service → 連 GitHub repo；Build Command 填 `pip install -r requirements.txt`，Start Command 填 `python app.py`（程式會自動讀取 PORT）
-- PythonAnywhere：Web → Manual configuration，WSGI 檔指向本專案的 `wsgi.py` 中的 `application`
-- 部署後用 `網址/health` 確認服務是否在線
-
 ## 檔案
-- `agent.py`　Agent 核心（規則式解析，純標準函式庫）
+- `agent.py`　Agent 核心
 - `app.py`　網頁伺服器（HTML 介面 + JSON API），本機與雲端共用
 - `wsgi.py`　WSGI 入口（部分雲端主機使用）
 - `requirements.txt`　空的，代表不需第三方套件
-- `index.html`　介面（HTML + CSS + 少量 JavaScript 互動）
+- `index.html`　介面（HTML + CSS + 少量JavaScript互動）
 - `tests.py`　測試
 
 ## 限制與負責任使用
